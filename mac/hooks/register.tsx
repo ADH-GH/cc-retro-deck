@@ -408,6 +408,7 @@ let ownTopicAt = 0
 let ownTopicSize = -1
 let ownTopicBusy = false
 let tabTitleShown = ''
+let tabLabel = ''                  // the label last put on the tab; a change of state redraws it with the new dot
 let tabTitleAt = 0
 
 /** What this session is called now: `NNN topic`, the topic alone, or the folder. */
@@ -447,7 +448,7 @@ async function refreshOwnTopic($: EngineInterface, root: string, now: number): P
   }
 }
 
-/** In the frame the tab title leads with the state (c64.tmux.conf reads @deck_state): green works, red asks. */
+/** In the frame the tab title leads with the state (c64.tmux.conf reads @deck_state): red asks, green anything else. */
 async function showFrameState($: EngineInterface, next: DeckState): Promise<void> {
   if (frameSock === '' || uninstalled) return
   for (const bin of ['tmux', '/opt/homebrew/bin/tmux', '/usr/local/bin/tmux']) {
@@ -459,7 +460,12 @@ async function showFrameState($: EngineInterface, next: DeckState): Promise<void
 /** The Terminal tab's title (OSC 1, straight to the tab's tty) and, in the frame, tmux's window title. */
 async function showTabTitle($: EngineInterface, label: string, now: number): Promise<void> {
   if (!label || uninstalled) return
-  if (label === tabTitleShown && now - tabTitleAt < TAB_TITLE_EVERY_MS) return
+  // Terminal draws the tab from this title (OSC 1), not from tmux's window title, so the dot
+  // of the state goes in here too: red asks, green anything else.
+  const dot = state === 'ask' ? '🔴 ' : '🟢 '
+  const shown = dot + label
+  if (shown === tabTitleShown && now - tabTitleAt < TAB_TITLE_EVERY_MS) return
+  tabLabel = label
   const clean = label.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, 48)
   if (frameSock !== '') {
     for (const bin of ['tmux', '/opt/homebrew/bin/tmux', '/usr/local/bin/tmux']) {
@@ -472,10 +478,10 @@ async function showTabTitle($: EngineInterface, label: string, now: number): Pro
     if (tty === '') return
     const dev = tty.startsWith('/dev/') ? tty : `/dev/${tty}`
     await $.process
-      .run(['/bin/sh', '-c', 'printf "\\033]1;%s\\007" "$2" > "$1"', 'sh', dev, clean], { timeoutMs: 3000 })
+      .run(['/bin/sh', '-c', 'printf "\\033]1;%s\\007" "$2" > "$1"', 'sh', dev, dot + clean], { timeoutMs: 3000 })
       .catch(() => undefined)
   }
-  tabTitleShown = label
+  tabTitleShown = shown
   tabTitleAt = now
 }
 
@@ -876,6 +882,7 @@ async function setState($: EngineInterface, next: DeckState, why = ''): Promise<
   state = next
   reason = why
   void showFrameState($, next)
+  if (tabLabel) void showTabTitle($, tabLabel, Date.now())
   await measure($)
   if (next === 'ask') await attention($)
 }
@@ -1220,6 +1227,7 @@ export const register: Register = (on, options) => {
     appleTerminal = (await $.env.get('TERM_PROGRAM')) === 'Apple_Terminal'
     frameSock = (await $.env.get('C64_FRAME')) ?? ''
     inFrame = frameSock !== ''        // frame.sh: the header shows crabs and banner
+    void showFrameState($, state)     // the tab title carries a dot from the start, not only after the first change
     if (!inFrame) void runIntro($)
     if (introEvery > 0 && !inFrame) {
       // The crab comes back every so often; never over a question that waits.

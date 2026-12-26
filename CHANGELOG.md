@@ -3,6 +3,27 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Both plugins share one
 version number.
 
+## [0.12.17] — 2026-12-26
+
+Includes 0.12.16, which was not released on its own. Linux and Windows carry the same number
+without changes of their own.
+
+### Changed
+- macOS: the tab shows only the colored dot and the name of the session. 🔴 while the session
+  waits for your decision, 🟢 in every other state (working or idle), from the first title on.
+  A change of state redraws the title at once.
+- macOS: the profiles "C64" and "C64 Rahmen" no longer put the folder or the tty in front of
+  the name in the tab (`~/folder — name`). The dot now sits in the tab's own title, because
+  that is what Terminal draws the tab from once the folder is gone.
+
+Terminal does not replace an existing profile on import. To get the new one into a running
+Terminal: import the two `.terminal` files from `mac/terminal/` (Terminal adds "C64 1" and
+"C64 Rahmen 1"), delete the old "C64" and "C64 Rahmen", rename the new ones, and set the
+profile on open tabs.
+
+Update: `claude plugin marketplace update cc-retro-deck`, then `claude plugin update
+cc-retro-deck-<mac|linux|windows>@cc-retro-deck` and restart Claude Code.
+
 ## [0.12.15] — 2026-12-26
 
 Includes 0.12.14, which was not released on its own. Linux and Windows carry the same number

@@ -51,6 +51,9 @@ def profile(name, bg, fg, bold, cursor, selection):
          'CursorType': 0, 'CursorBlink': True, 'FontAntialias': True, 'useOptionAsMetaKey': True,
          # Tab and window show the session's topic (the mod sets it), not `tmux … attach -t c64`
          'ShowActiveProcessInTabTitle': False, 'ShowActiveProcessArgumentsInTabTitle': False,
+         # ...and no folder or tty in front of it in the tab (`~/claude — topic`)
+         'ShowRepresentedURLInTabTitle': False, 'ShowRepresentedURLPathInTabTitle': False,
+         'ShowTTYNameInTabTitle': False,
          'ShowActiveProcessInTitle': False, 'ShowActiveProcessArgumentsInTitle': False,
          'ShowShellCommandInTitle': False, 'ShowDimensionsInTitle': False,
          'ShowRepresentedURLInTitle': False, 'ShowRepresentedURLPathInTitle': False,
