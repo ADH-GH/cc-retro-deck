@@ -930,7 +930,7 @@ const BORDER_COLS = 4
 const LOGO_TEXT = ['CLAUDE CODE', 'retro deck']
 const DANCE_LEFT = BORDER_COLS + CRAB_W + 2 + LOGO_TEXT[0]!.length + 3
 // ADH's tools as stars in the sky; n8n first, close to the logo (boot.py, TOOLS).
-const TOOLS = ['n8n', 'Odoo', 'Supabase', 'FLEXbyte', 'Lovable', 'ElevenLabs', 'Flexcon IT', 'Starface', 'Ultipa']
+const TOOLS = ['n8n', 'Odoo', 'Supabase', 'FLEXbyond', 'Lovable', 'ElevenLabs', 'Flexcon IT', 'Starface', 'Ultipa']
 const PARTY_COLORS = [C64.yellow, C64.lightGreen, C64.cyan, C64.white, C64.lightRed]
 
 let pairPos = { x: 0, dir: 1 as 1 | -1 }

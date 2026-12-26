@@ -3,6 +3,18 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Both plugins share one
 version number.
 
+## [0.12.18] — 2026-12-26
+
+### Changed
+- All editions: in the sky of tools above the crabs the star "FLEXbyte" is now called
+  "FLEXbyond", as the brand is spelled today.
+
+### Fixed
+- Windows: the version constant in `head.py` lagged behind the plugin version.
+
+Update: `claude plugin marketplace update cc-retro-deck`, then `claude plugin update
+cc-retro-deck-<mac|linux|windows>@cc-retro-deck` and restart Claude Code.
+
 ## [0.12.17] — 2026-12-26
 
 Includes 0.12.16, which was not released on its own. Linux and Windows carry the same number

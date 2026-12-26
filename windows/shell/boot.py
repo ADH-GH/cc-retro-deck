@@ -44,7 +44,7 @@ LOGO_TEXT = ['CLAUDE CODE', 'retro deck']
 BANNER = ['**** CLAUDE CODE 64 BASIC V2 ****', '64K RAM SYSTEM  38911 BASIC BYTES FREE']
 
 # ADHs Werkzeuge als Sterne am Himmel; n8n zuerst, also dicht beim Logo.
-TOOLS = ['n8n', 'Odoo', 'Supabase', 'FLEXbyte', 'Lovable', 'ElevenLabs', 'Flexcon IT', 'Starface', 'Ultipa']
+TOOLS = ['n8n', 'Odoo', 'Supabase', 'FLEXbyond', 'Lovable', 'ElevenLabs', 'Flexcon IT', 'Starface', 'Ultipa']
 
 
 def make_sky(span, seed=64):
