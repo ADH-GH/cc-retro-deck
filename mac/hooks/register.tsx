@@ -277,9 +277,9 @@ function projectOf(cwd: string): string {
 /** True when the folder name says which project it is (`NNN-name`), false for a bare root like `~/claude`. */
 function isProjectName(project: string): boolean { return /^\d{3}-/.test(project) }
 
-/** What a deck row is called: the project folder when it names one, else the session's topic. */
+/** What a deck row is called: the session's current topic (with its project number), else the project folder. */
 function labelOf(row: { project: string; name: string }): string {
-  return isProjectName(row.project) || !row.name ? row.project : row.name
+  return row.name || row.project
 }
 
 // The topic of a session, read once from the head of its transcript: the project it
@@ -371,25 +371,112 @@ async function topicOf($: EngineInterface, id: string, cwd: string, now: number)
   return topic
 }
 
-/** Asks the small model what a conversation is about, once per session; the answer goes to the store. */
-async function nameByModel($: EngineInterface, id: string, texts: string[]): Promise<void> {
-  if (pendingTopics.has(id)) return
-  pendingTopics.add(id)
-  const sample = texts.slice(0, 6).map(t => t.slice(0, 400)).join('\n---\n').slice(0, 2400)
+/** Two to four words from the small model for what the messages are about; '' without an answer. */
+async function askTopic($: EngineInterface, texts: string[], intro: string): Promise<string> {
+  const sample = texts.map(t => t.slice(0, 400)).join('\n---\n').slice(-2400)
   const reply = await $.model.complete({
     model: 'haiku',
-    system: 'You name coding sessions. Answer with the topic alone: two to four words, in the language of the messages, no quotes, no period, never the word Claude.',
-    prompt: `Messages from the start of a session:\n\n${sample}\n\nTopic:`,
+    system: 'You name coding sessions. Answer with the topic alone: two to four words, in the language of the messages, no quotes, no period, no project number, never the word Claude.',
+    prompt: `${intro}:\n\n${sample}\n\nTopic:`,
     maxTokens: 24,
     effort: 'low',
     timeoutMs: 20000,
   }).catch(() => null)
+  if (!reply || !reply.isAnswered) return ''
+  return clip(reply.text.replace(/\s+/g, ' ').replace(/^["'„“«]+|["'“”».]+$/g, '').replace(/^\d{3}\s+/, '').trim())
+}
+
+/** Asks the small model what a conversation is about, once per session; the answer goes to the store. */
+async function nameByModel($: EngineInterface, id: string, texts: string[]): Promise<void> {
+  if (pendingTopics.has(id)) return
+  pendingTopics.add(id)
+  const name = await askTopic($, texts.slice(0, 6), 'Messages from the start of a session')
   pendingTopics.delete(id)
-  if (!reply || !reply.isAnswered) return
-  const name = clip(reply.text.replace(/\s+/g, ' ').replace(/^["'„“«]+|["'“”».]+$/g, '').trim())
   if (!name) return
   topicCache.set(id, { topic: name, at: Date.now() })
   await $.store.set(`topic:${id}`, name).catch(() => undefined)
+}
+
+// The topic of THIS session, kept current (ADH 25.12.: "the list holds the name from the
+// start forever"): every TOPIC_REFRESH_MS, when the transcript grew, the small model names
+// the latest messages; the project they name most goes in front as its number. It goes out
+// in the sidecar (peers show it without asking the model themselves) and as the tab title.
+const TOPIC_REFRESH_MS = 10 * 60 * 1000
+const TAB_TITLE_EVERY_MS = 5 * 60 * 1000
+let ownTopic = ''
+let ownTopicAt = 0
+let ownTopicSize = -1
+let ownTopicBusy = false
+let tabTitleShown = ''
+let tabTitleAt = 0
+
+/** What this session is called now: `NNN topic`, the topic alone, or the folder. */
+async function ownLabel($: EngineInterface, root: string): Promise<string> {
+  const folder = projectOf(root)
+  if (!ownTopic) {
+    const stored = await $.store.get(`label:${sessionId}`).catch(() => undefined)
+    if (typeof stored === 'string' && stored) ownTopic = stored
+  }
+  if (ownTopic) return ownTopic
+  return isProjectName(folder) ? folder : (await topicOf($, sessionId, root, Date.now())) || folder
+}
+
+async function refreshOwnTopic($: EngineInterface, root: string, now: number): Promise<void> {
+  if (ownTopicBusy || !sessionId || (ownTopicAt > 0 && now - ownTopicAt < TOPIC_REFRESH_MS)) return
+  ownTopicBusy = true
+  try {
+    const path = transcriptPath(root, sessionId)
+    const st = await $.process.run(['stat', '-f', '%z', path], { timeoutMs: 3000 }).catch(() => null)
+    const size = st && st.exitCode === 0 ? Number(st.stdout.trim()) : -1
+    ownTopicAt = now
+    if (size < 0 || (size === ownTopicSize && ownTopic)) return
+    const tail = await $.process.run(['tail', '-c', '1048576', path], { timeoutMs: 5000 }).catch(() => ({ stdout: '' }))
+    const texts = userTexts(tail.stdout)
+      .filter(t => !t.startsWith('This session is being continued'))
+      .slice(-8)
+    if (texts.length === 0) return
+    const folder = projectOf(root)
+    const nnn = isProjectName(folder) ? folder.slice(0, 3) : projectMentioned(texts, await knownProjectFolders($, root)).slice(0, 3)
+    const topic = await askTopic($, texts, 'Latest messages of a session, oldest first. Name what it is about NOW, judged by the last ones')
+    if (!topic) return
+    ownTopicSize = size
+    ownTopic = nnn ? `${nnn} ${topic}` : topic
+    await $.store.set(`label:${sessionId}`, ownTopic).catch(() => undefined)
+  } finally {
+    ownTopicBusy = false
+  }
+}
+
+/** In the frame the tab title leads with the state (c64.tmux.conf reads @deck_state): green works, red asks. */
+async function showFrameState($: EngineInterface, next: DeckState): Promise<void> {
+  if (frameSock === '' || uninstalled) return
+  for (const bin of ['tmux', '/opt/homebrew/bin/tmux', '/usr/local/bin/tmux']) {
+    const ran = await $.process.run([bin, '-L', frameSock, 'set', '-g', '@deck_state', next], { timeoutMs: 3000 }).catch(() => null)
+    if (ran && ran.exitCode === 0) break
+  }
+}
+
+/** The Terminal tab's title (OSC 1, straight to the tab's tty) and, in the frame, tmux's window title. */
+async function showTabTitle($: EngineInterface, label: string, now: number): Promise<void> {
+  if (!label || uninstalled) return
+  if (label === tabTitleShown && now - tabTitleAt < TAB_TITLE_EVERY_MS) return
+  const clean = label.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').slice(0, 48)
+  if (frameSock !== '') {
+    for (const bin of ['tmux', '/opt/homebrew/bin/tmux', '/usr/local/bin/tmux']) {
+      const ran = await $.process.run([bin, '-L', frameSock, 'set', '-g', '@deck_title', clean], { timeoutMs: 3000 }).catch(() => null)
+      if (ran && ran.exitCode === 0) break
+    }
+  }
+  if (appleTerminal) {
+    const tty = await outerTty($)
+    if (tty === '') return
+    const dev = tty.startsWith('/dev/') ? tty : `/dev/${tty}`
+    await $.process
+      .run(['/bin/sh', '-c', 'printf "\\033]1;%s\\007" "$2" > "$1"', 'sh', dev, clean], { timeoutMs: 3000 })
+      .catch(() => undefined)
+  }
+  tabTitleShown = label
+  tabTitleAt = now
 }
 
 /** The deck row a person means: a tab id (`12`, `012`), or one of the old hotkeys (`c`). */
@@ -678,7 +765,7 @@ async function publish($: EngineInterface, status: OwnStatus): Promise<void> {
   const row: DeckRow = {
     sessionId,
     pid: selfPid,
-    name: '',
+    name: ownTopic,
     cwd: await $.session.root(),
     project: status.project,
     state: status.state,
@@ -712,7 +799,7 @@ async function measure($: EngineInterface): Promise<OwnStatus> {
     ctxTokens: usage.context.tokens ?? 0,
     window: usage.context.window,
     turns,
-    project: isProjectName(projectOf(root)) ? projectOf(root) : (await topicOf($, sessionId, root, Date.now())) || projectOf(root),
+    project: await ownLabel($, root),
     fiveHour: limit('five_hour'),
     sevenDay: limit('seven_day'),
     spend: limit('spend_limit'),
@@ -788,6 +875,7 @@ async function attention($: EngineInterface): Promise<void> {
 async function setState($: EngineInterface, next: DeckState, why = ''): Promise<void> {
   state = next
   reason = why
+  void showFrameState($, next)
   await measure($)
   if (next === 'ask') await attention($)
 }
@@ -945,7 +1033,9 @@ async function refreshRosterOnce($: EngineInterface): Promise<void> {
       why = reason
     }
     const project = projectOf(r.cwd)
-    const topic = isProjectName(project) ? '' : await topicOf($, r.sessionId, r.cwd, now)
+    // A peer running this mod names itself (current topic in its sidecar); only others are guessed here.
+    const named = r.sessionId === sessionId ? ownTopic : side?.name ?? ''
+    const topic = named || (isProjectName(project) ? '' : await topicOf($, r.sessionId, r.cwd, now))
     rows.push({
       sessionId: r.sessionId,
       pid: r.pid,
@@ -1142,6 +1232,19 @@ export const register: Register = (on, options) => {
       await refreshRoster($)
       if (isWorking) await measure($)
     })
+    // Topic and tab title: once now, then each minute (the model is asked at most every 10 min).
+    const nameTab = async (): Promise<void> => {
+      try {
+        const root = await $.session.root()
+        const now = await $.clock.now()
+        const before = ownTopic
+        await refreshOwnTopic($, root, now)
+        if (ownTopic !== before) await measure($)
+        await showTabTitle($, await ownLabel($, root), now)
+      } catch { /* the session is ending: nothing to name */ }
+    }
+    void nameTab()
+    $.clock.every(60 * 1000, nameTab)
     return started
   })
 

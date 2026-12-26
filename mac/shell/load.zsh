@@ -19,6 +19,7 @@
 #   LOAD "ROB",8,1          Koeln mit Dom, Bruecke und Feuerwerk (cologne.py), fuer Rob
 #   LOAD "YURI",8,1         Graph-Universum mit Ultipa-Zeichen (ultipa.py), fuer Yuri
 #   LOAD "HOIV",8,1         Wien mit HOIV-Zeichen (hoiv.py), Tribut ans HOIV
+#   LOAD "ALF",8,1          Saigon mit Landmark 81, Bruecke und Tet-Feuerwerk (saigon.py)
 #   RUN                     nur claude, ohne alles
 #
 # Der Rahmen braucht tmux (brew install tmux); fehlt es oder laeuft die Shell schon in tmux,
@@ -39,7 +40,7 @@ LOAD() {
   local -a args
   for a in "$@"; do
     case "${(U)a}" in
-      ERIC|ERIC,8|ERIC,8,1|BERTRAND|BERTRAND,8|BERTRAND,8,1|ARNO|ARNO,8|ARNO,8,1|JAN|JAN,8|JAN,8,1|EDUARDO|EDUARDO,8|EDUARDO,8,1|ROB|ROB,8|ROB,8,1|YURI|YURI,8|YURI,8,1|HOIV|HOIV,8|HOIV,8,1) disk=${(U)a%%,*}; continue ;;
+      ERIC|ERIC,8|ERIC,8,1|BERTRAND|BERTRAND,8|BERTRAND,8,1|ARNO|ARNO,8|ARNO,8,1|JAN|JAN,8|JAN,8,1|EDUARDO|EDUARDO,8|EDUARDO,8,1|ROB|ROB,8|ROB,8,1|YURI|YURI,8|YURI,8,1|HOIV|HOIV,8|HOIV,8,1|ALF|ALF,8|ALF,8,1) disk=${(U)a%%,*}; continue ;;
     esac
     case "$a" in
       '*,8,1'|'*,8'|'*') ;;                # der C64-Teil, verschluckt
@@ -88,6 +89,7 @@ APPLESCRIPT
       [[ $disk == ROB ]] && intro=cologne.py
       [[ $disk == YURI ]] && intro=ultipa.py
       [[ $disk == HOIV ]] && intro=hoiv.py
+      [[ $disk == ALF ]] && intro=saigon.py
       python3 "$C64_RETRO_DIR/$intro" "$disk" || python3 "$C64_RETRO_DIR/boot.py"
     fi
   fi

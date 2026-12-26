@@ -3,6 +3,35 @@
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Both plugins share one
 version number.
 
+## [0.12.15] — 2026-12-26
+
+Includes 0.12.14, which was not released on its own. Linux and Windows carry the same number
+without changes of their own.
+
+### Added
+- macOS: the tab title shows the state of the session. In the frame a 🟢 leads the title while
+  the session works, a 🔴 while it waits for your decision. Terminal.app cannot color single
+  tabs, hence the sign.
+
+### Changed
+- macOS: the name of a session stays current. Every 10 minutes (only when the transcript grew)
+  the session has its latest messages named anew; the deck shows that name for every session
+  that runs the mod.
+- macOS: the Terminal tab carries that name instead of `tmux … attach -t c64`. The profiles
+  "C64" and "C64 Rahmen" no longer put the process, its arguments and the window size into
+  the title.
+
+### Fixed
+- macOS: tabs in the background showed the tmux command instead of the name. A profile "C64"
+  from an older setup still adds process, arguments and size to the title, and Terminal cuts
+  the long title of a background tab down to the command. Importing the profiles does not
+  overwrite an existing one (Terminal adds "C64 2"). Remedy: in Terminal, Settings, Profiles,
+  "C64", Tab and Window, untick active process name, arguments and dimensions; or delete the
+  old profile and run `/deck setup` again.
+
+Update: `claude plugin marketplace update cc-retro-deck`, then `claude plugin update
+cc-retro-deck-<mac|linux|windows>@cc-retro-deck` and restart Claude Code.
+
 ## [0.12.6] — 2026-11-13
 
 ### Added

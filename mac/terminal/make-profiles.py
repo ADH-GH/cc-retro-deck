@@ -49,7 +49,12 @@ def profile(name, bg, fg, bold, cursor, selection):
          'BackgroundColor': nscolor(bg), 'TextColor': nscolor(fg), 'TextBoldColor': nscolor(bold),
          'CursorColor': nscolor(cursor), 'SelectionColor': nscolor(selection, 0.6),
          'CursorType': 0, 'CursorBlink': True, 'FontAntialias': True, 'useOptionAsMetaKey': True,
-         'ShowActiveProcessArgumentsInTitle': True, 'ShowShellCommandInTitle': True,
+         # Tab and window show the session's topic (the mod sets it), not `tmux … attach -t c64`
+         'ShowActiveProcessInTabTitle': False, 'ShowActiveProcessArgumentsInTabTitle': False,
+         'ShowActiveProcessInTitle': False, 'ShowActiveProcessArgumentsInTitle': False,
+         'ShowShellCommandInTitle': False, 'ShowDimensionsInTitle': False,
+         'ShowRepresentedURLInTitle': False, 'ShowRepresentedURLPathInTitle': False,
+         'ShowComponentsWhenTabHasCustomTitle': False,
          'columnCount': 140, 'rowCount': 42}
     for k, v in ANSI.items():
         p[f'ANSI{k}Color'] = nscolor(v)
